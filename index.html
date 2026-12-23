@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentDesk — Sunrise Family Clinic (a website built for AI agents)</title>
+<meta name="description" content="AgentDesk: a clinic website that publishes structured actions — check availability, book, cancel, request a callback — so AI agents complete tasks without scraping, while humans see a normal site.">
+<link rel="alternate" type="application/json" href="agent-manifest.json" title="Agent manifest">
+<link rel="alternate" type="application/json" href="agents.json" title="Agent network">
+<link rel="alternate" type="application/json" href="actions.json" title="Machine-readable actions">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "MedicalClinic",
+  "name": "Sunrise Family Clinic (AgentDesk demo)",
+  "description": "Fictional demo clinic. AgentDesk publishes structured actions so AI agents can check availability, book, cancel, and request callbacks without scraping.",
+  "openingHours": "Mo-Sa 09:00-17:00",
+  "potentialAction": [
+    {"@type": "ReserveAction", "name": "book", "description": "Book an appointment slot. Two-step confirm-before-commit; see actions.json.", "target": {"@type": "EntryPoint", "urlTemplate": "actions.json#book", "actionPlatform": "https://schema.org/DesktopWebPlatform"}},
+    {"@type": "CancelAction", "name": "cancel", "description": "Cancel an existing booking by booking_id. Two-step confirm-before-commit.", "target": {"@type": "EntryPoint", "urlTemplate": "actions.json#cancel"}},
+    {"@type": "CommunicateAction", "name": "request_callback", "description": "Request a callback from the front desk. Two-step confirm-before-commit.", "target": {"@type": "EntryPoint", "urlTemplate": "actions.json#request_callback"}}
+  ],
+  "makesOffer": [
+    {"@type": "Offer", "itemOffered": {"@type": "MedicalProcedure", "name": "General consultation"}, "price": "40", "priceCurrency": "USD"},
+    {"@type": "Offer", "itemOffered": {"@type": "MedicalProcedure", "name": "Dental check-up & clean"}, "price": "70", "priceCurrency": "USD"},
+    {"@type": "Offer", "itemOffered": {"@type": "MedicalProcedure", "name": "Physiotherapy session"}, "price": "60", "priceCurrency": "USD"},
+    {"@type": "Offer", "itemOffered": {"@type": "MedicalProcedure", "name": "Vaccination visit"}, "price": "25", "priceCurrency": "USD"}
+  ]
+}
+</script>
+<style>
+  :root{--bg:#f6f8f7;--card:#fff;--ink:#17302b;--muted:#5b726c;--accent:#0e7c66;--accent2:#0a5c4c;--warn:#b45309;--line:#dce7e3;--chip:#e7f3f0}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  header{background:linear-gradient(135deg,#0a5c4c,#0e7c66 55%,#14a085);color:#fff;padding:2.4rem 1.2rem 2rem}
+  header .wrap,main{max-width:1080px;margin:0 auto}
+  h1{margin:.2rem 0;font-size:2.2rem;letter-spacing:-.02em} .tag{opacity:.92;max-width:44rem}
+  .badge{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4);padding:.15rem .6rem;border-radius:999px;font-size:.8rem}
+  main{padding:1.2rem;display:grid;gap:1.1rem} main>*{min-width:0} svg{max-width:100%;height:auto} section{overflow:hidden}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.1rem 1.2rem}
+  h2{margin:.1rem 0 .6rem;font-size:1.25rem} h3{margin:.8rem 0 .4rem}
+  .muted{color:var(--muted)} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.8rem}
+  .svc{border:1px solid var(--line);border-radius:12px;padding:.9rem} .svc b{font-size:1.02rem}
+  .price{color:var(--accent2);font-weight:700}
+  label{display:block;font-weight:600;margin:.6rem 0 .2rem;font-size:.92rem}
+  input,select,textarea{width:100%;padding:.55rem .65rem;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff}
+  button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:.55rem 1rem;font:inherit;font-weight:600;cursor:pointer}
+  button:hover{background:var(--accent2)} button.secondary{background:var(--chip);color:var(--accent2)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center} .row>*{flex:0 1 auto}
+  .slots{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem}
+  .slot{background:var(--chip);color:var(--accent2);border:1px solid var(--line)}
+  .slot[aria-pressed="true"]{background:var(--accent);color:#fff}
+  .confirm{border:2px solid var(--warn);background:#fffbeb;border-radius:12px;padding:.9rem;margin-top:.8rem}
+  .ok{border-color:var(--accent);background:#ecfdf5}
+  .trace{list-style:none;padding:0;margin:.6rem 0} .trace li{padding:.4rem .6rem;border-left:3px solid var(--accent);background:var(--chip);border-radius:0 8px 8px 0;margin:.35rem 0;font-size:.93rem}
+  .agent{font-family:ui-monospace,monospace;font-weight:700;color:var(--accent2)}
+  pre{background:#0f2420;color:#d7f5ec;border-radius:12px;padding:1rem;overflow:auto;font-size:.82rem;max-height:420px}
+  .tabs button{background:var(--chip);color:var(--accent2)} .tabs button[aria-pressed="true"]{background:var(--accent);color:#fff}
+  code{font-family:ui-monospace,monospace;background:var(--chip);padding:.05rem .35rem;border-radius:6px}
+  .check{display:flex;gap:.5rem;align-items:flex-start;font-weight:500} .check input{width:auto;margin-top:.25rem}
+  footer{max-width:1080px;margin:0 auto;padding:0 1.2rem 2rem;color:var(--muted);font-size:.9rem}
+  @media (max-width:640px){h1{font-size:1.7rem}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <span class="badge">Open Agentic Web · demo clinic · no real appointments</span>
+    <h1>AgentDesk — Sunrise Family Clinic</h1>
+    <p class="tag">A normal clinic website for humans, and a published set of structured actions for AI agents.
+    Agents don't scrape this page or guess at forms — they read <code>llms.txt</code> / <code>actions.json</code>,
+    check real availability, and book with confirm-before-commit safety.</p>
+    <p class="row">
+      <a href="#book"><button type="button">Book an appointment</button></a>
+      <a href="#agent-demo"><button type="button" class="secondary">Watch an agent do it</button></a>
+      <a href="llms.txt"><button type="button" class="secondary">llms.txt for agents</button></a>
+    </p>
+  </div>
+</header>
+
+<main>
+  <section aria-labelledby="services-h">
+    <h2 id="services-h">Services</h2>
+    <p class="muted">Mon–Sat 09:00–17:00 · Sundays closed. The same data is published for agents in <a href="services.json">services.json</a>.</p>
+    <div class="grid" id="services"></div>
+  </section>
+
+  <section id="book" aria-labelledby="book-h">
+    <h2 id="book-h">Book an appointment</h2>
+    <form id="avail-form" data-agent-action="check_availability">
+      <div class="grid">
+        <div><label for="svc">Service</label><select id="svc" name="service"></select></div>
+        <div><label for="date">Date (optional)</label><input id="date" name="date" type="date"></div>
+      </div>
+      <p><button type="submit">Check availability</button></p>
+    </form>
+    <div id="slots" class="slots" role="group" aria-label="Open slots"></div>
+
+    <form id="book-form" data-agent-action="book">
+      <div class="grid">
+        <div><label for="bk-name">Your name</label><input id="bk-name" name="name" autocomplete="name" required></div>
+        <div><label for="bk-contact">Phone or email</label><input id="bk-contact" name="contact" autocomplete="email" required></div>
+      </div>
+      <p class="muted" id="chosen">Pick a slot above first.</p>
+      <button type="submit" id="bk-submit" disabled>Review booking</button>
+    </form>
+    <div id="book-confirm"></div>
+
+    <h3>Your bookings on this device</h3>
+    <div id="my-bookings"><p class="muted">None yet. Bookings are stored only in your browser (demo).</p></div>
+
+    <h3>Prefer we call you?</h3>
+    <form id="callback-form" data-agent-action="request_callback">
+      <div class="grid">
+        <div><label for="cb-name">Your name</label><input id="cb-name" name="name" required></div>
+        <div><label for="cb-contact">Phone or email</label><input id="cb-contact" name="contact" required></div>
+        <div><label for="cb-reason">Reason (optional)</label><input id="cb-reason" name="reason"></div>
+      </div>
+      <p><button type="submit" class="secondary">Review callback request</button></p>
+    </form>
+    <div id="callback-confirm"></div>
+  </section>
+
+  <section id="agent-demo" aria-labelledby="agent-h">
+    <h2 id="agent-h">Agent demo — no scraping, just published actions</h2>
+    <p class="muted">This runs the site's own agent network (<span class="agent">front_desk → scheduler → safety_confirmer</span>)
+    in your browser via <code>runtime.js</code>. It works with <strong>no API key</strong> — the handlers are deterministic.
+    A booking is never committed until <em>you</em> press confirm.</p>
+    <div class="grid">
+      <div><label for="ag-name">Name the agent books for</label><input id="ag-name" value="Alex Chen"></div>
+      <div><label for="ag-contact">Contact</label><input id="ag-contact" value="alex@example.com"></div>
+    </div>
+    <label for="ag-msg">Task for the agent</label>
+    <input id="ag-msg" value="Please book me a dental check-up at the earliest slot">
+    <p class="row">
+      <button type="button" id="ag-run">Run agent</button>
+      <button type="button" class="secondary" data-preset="What dental slots are available this week?">Check availability</button>
+      <button type="button" class="secondary" data-preset="Please book me a dental check-up at the earliest slot">Book dental</button>
+      <button type="button" class="secondary" data-preset="Please request a callback about my test results">Request callback</button>
+    </p>
+    <label class="check"><input type="checkbox" id="llm-consent"> Optional LLM: I consent to sending this run's request + result summary to my configured endpoint (below). Private context is never shared by default.</label>
+    <div id="ag-out" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="graph-h">
+    <h2 id="graph-h">Agent network</h2>
+    <p class="muted">Published in <a href="agents.json">agents.json</a> (Neuro SAN model) and indexed by <a href="agent-manifest.json">agent-manifest.json</a>.</p>
+    <div id="graph"></div>
+    <div id="agent-cards" class="grid"></div>
+  </section>
+
+  <section aria-labelledby="manifest-h">
+    <h2 id="manifest-h">Machine-readable files</h2>
+    <p class="row tabs" role="group" aria-label="File viewer">
+      <button type="button" data-file="agent-manifest.json" aria-pressed="true">agent-manifest.json</button>
+      <button type="button" data-file="agents.json" aria-pressed="false">agents.json</button>
+      <button type="button" data-file="actions.json" aria-pressed="false">actions.json</button>
+      <button type="button" data-file="llms.txt" aria-pressed="false">llms.txt</button>
+    </p>
+    <pre id="file-view">Loading…</pre>
+  </section>
+
+  <section aria-labelledby="byok-h">
+    <h2 id="byok-h">Optional LLM (bring your own key)</h2>
+    <p class="muted">Not required — every action above is deterministic without a key. If you add an
+    OpenAI-compatible endpoint, the key is stored <strong>only in this browser's localStorage</strong> and sent
+    only to that endpoint, only on runs where you tick the consent box.</p>
+    <div class="grid">
+      <div><label for="llm-endpoint">Endpoint</label><input id="llm-endpoint" placeholder="https://api.openai.com/v1/chat/completions"></div>
+      <div><label for="llm-model">Model</label><input id="llm-model" placeholder="gpt-4o-mini"></div>
+      <div><label for="llm-key">API key</label><input id="llm-key" type="password" autocomplete="off" placeholder="sk-…"></div>
+    </div>
+    <p class="row">
+      <button type="button" id="llm-save">Save in this browser</button>
+      <button type="button" class="secondary" id="llm-clear">Clear key</button>
+      <span id="llm-status" class="muted"></span>
+    </p>
+    <h3>Load a peer agent network</h3>
+    <p class="muted">JSON only, validated before use; peer code is never executed. Explicit consent required.</p>
+    <label for="peer-url">Peer agents.json URL</label>
+    <input id="peer-url" placeholder="https://example.com/agents.json">
+    <label class="check"><input type="checkbox" id="peer-consent"> I consent to fetching this peer network JSON.</label>
+    <p><button type="button" class="secondary" id="peer-load">Load &amp; validate peer</button> <span id="peer-status" class="muted"></span></p>
+  </section>
+</main>
+
+<footer>
+  AgentDesk demo — fictional clinic; bookings live only in your browser and no real appointment is made.
+  Built for the Open Agentic Web: <a href="agent-manifest.json">manifest</a> · <a href="agents.json">network</a> ·
+  <a href="actions.json">actions</a> · <a href="llms.txt">llms.txt</a> · MIT licensed.
+</footer>
+
+<script src="runtime.js"></script>
+<script>
+(function () {
+  "use strict";
+  var AD = window.AgentDesk, esc = AD.escapeHtml;
+  var STATE_KEY = "agentdesk.state.v1", BYOK_KEY = "agentdesk.byok.v1";
+  var network = null, chosenSlot = null;
+
+  function loadState() {
+    try { return AD.createState(JSON.parse(localStorage.getItem(STATE_KEY) || "{}")); }
+    catch (e) { return AD.createState(); }
+  }
+  var state = loadState();
+  function saveState() {
+    localStorage.setItem(STATE_KEY, JSON.stringify({ bookings: state.bookings, callbacks: state.callbacks }));
+  }
+  function $(id) { return document.getElementById(id); }
+
+  /* services + booking (human path uses the same published actions) */
+  $("services").innerHTML = AD.SERVICES.map(function (s) {
+    return '<article class="svc"><b>' + esc(s.name) + '</b><br><span class="muted">' +
+      s.duration_minutes + ' min</span> · <span class="price">$' + s.price_usd + '</span></article>';
+  }).join("");
+  $("svc").innerHTML = AD.SERVICES.map(function (s) {
+    return '<option value="' + s.id + '">' + esc(s.name) + "</option>";
+  }).join("");
+
+  function renderBookings() {
+    var active = state.bookings.filter(function (b) { return b.status === "booked"; });
+    $("my-bookings").innerHTML = active.length ? active.map(function (b) {
+      return '<p><strong>' + esc(b.service_name) + "</strong> · " + esc(b.date) + " " + esc(b.time) +
+        " · " + esc(b.name) + " · <code>" + esc(b.booking_id) + '</code> ' +
+        '<button type="button" class="secondary" data-cancel="' + esc(b.booking_id) + '">Cancel…</button></p>';
+    }).join("") : '<p class="muted">None yet. Bookings are stored only in your browser (demo).</p>';
+    Array.prototype.forEach.call(document.querySelectorAll("[data-cancel]"), function (btn) {
+      btn.addEventListener("click", function () { confirmFlow("cancel", { booking_id: btn.dataset.cancel }, $("book-confirm")); });
+    });
+  }
+
+  // Generic confirm-before-commit UI for any state-changing action.
+  function confirmFlow(action, payload, mount, onDone) {
+    var prep = AD.handleAction(action, payload, state);
+    if (prep.status !== "needs_confirmation") {
+      mount.innerHTML = '<div class="confirm"><strong>' + esc(prep.status) + ":</strong> " + esc(prep.error || prep.summary || "") + "</div>";
+      return;
+    }
+    mount.innerHTML = '<div class="confirm"><strong>Please confirm — nothing is committed yet.</strong><p>' +
+      esc(prep.summary) + '</p><p class="row"><button type="button" id="cf-yes">Confirm</button>' +
+      '<button type="button" class="secondary" id="cf-no">Not yet</button></p></div>';
+    $("cf-no").addEventListener("click", function () { mount.innerHTML = '<p class="muted">Cancelled — nothing was committed.</p>'; });
+    $("cf-yes").addEventListener("click", function () {
+      var done = AD.handleAction(action, Object.assign({}, payload,
+        { confirm: true, confirmation_token: prep.confirmation_token }), state);
+      saveState(); renderBookings();
+      mount.innerHTML = '<div class="confirm ok"><strong>' + esc(done.status) + ".</strong> " + esc(done.summary || done.error || "") +
+        (done.booking ? " Booking ID <code>" + esc(done.booking.booking_id) + "</code>." : "") + "</div>";
+      if (onDone) onDone(done);
+    });
+  }
+
+  $("avail-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var res = AD.handleAction("check_availability",
+      { service: $("svc").value, date: $("date").value || undefined }, state);
+    chosenSlot = null; $("bk-submit").disabled = true; $("chosen").textContent = "Pick a slot above first.";
+    $("slots").innerHTML = res.slots && res.slots.length ? res.slots.map(function (s) {
+      return '<button type="button" class="slot" aria-pressed="false" data-slot="' + esc(s.slot_id) + '">' +
+        esc(s.date) + " " + esc(s.time) + "</button>";
+    }).join("") : '<span class="muted">No open slots in that range (Sundays closed). Try another service or date.</span>';
+    Array.prototype.forEach.call($("slots").querySelectorAll("[data-slot]"), function (btn) {
+      btn.addEventListener("click", function () {
+        Array.prototype.forEach.call($("slots").children, function (c) { c.setAttribute("aria-pressed", "false"); });
+        btn.setAttribute("aria-pressed", "true");
+        chosenSlot = btn.dataset.slot;
+        $("chosen").textContent = "Chosen slot: " + chosenSlot;
+        $("bk-submit").disabled = false;
+      });
+    });
+  });
+
+  $("book-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!chosenSlot) return;
+    confirmFlow("book", { slot_id: chosenSlot, name: $("bk-name").value, contact: $("bk-contact").value }, $("book-confirm"));
+  });
+  $("callback-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    confirmFlow("request_callback",
+      { name: $("cb-name").value, contact: $("cb-contact").value, reason: $("cb-reason").value }, $("callback-confirm"));
+  });
+
+  /* agent demo */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function (btn) {
+    btn.addEventListener("click", function () { $("ag-msg").value = btn.dataset.preset; });
+  });
+  function llmConfig() {
+    try {
+      var cfg = JSON.parse(localStorage.getItem(BYOK_KEY) || "null");
+      if (!cfg || !cfg.apiKey) return null;
+      return { enabled: true, endpoint: cfg.endpoint, model: cfg.model, apiKey: cfg.apiKey,
+               consentToSend: $("llm-consent").checked };
+    } catch (e) { return null; }
+  }
+  function renderRun(out, mount) {
+    var html = '<ol class="trace">' + out.trace.map(function (t) {
+      return '<li><span class="agent">' + esc(t.agent) + "</span> — " + esc(t.note) + "</li>";
+    }).join("") + "</ol>";
+    var r = out.result || {};
+    if (r.slots) html += "<p><strong>" + r.slots.length + " open slots</strong> (first 6): " +
+      r.slots.slice(0, 6).map(function (s) { return esc(s.date) + " " + esc(s.time); }).join(" · ") + "</p>";
+    if (r.services) html += "<p>" + r.services.map(function (s) { return esc(s.name) + " $" + s.price_usd; }).join(" · ") + "</p>";
+    if (r.summary) html += "<p>" + esc(r.summary) + "</p>";
+    if (r.error) html += "<p><strong>" + esc(r.status) + ":</strong> " + esc(r.error) + "</p>";
+    if (out.llm_summary) html += "<p><em>LLM summary:</em> " + esc(out.llm_summary) + "</p>";
+    mount.innerHTML = html;
+    if (r.status === "needs_confirmation") {
+      var box = document.createElement("div");
+      box.className = "confirm";
+      box.innerHTML = "<strong>Safety confirmer:</strong> the agent prepared this but committed nothing. " +
+        "Confirm as the human to commit.<p class='row'><button type='button' id='ag-confirm'>Confirm &amp; commit</button>" +
+        "<button type='button' class='secondary' id='ag-decline'>Decline</button></p>";
+      mount.appendChild(box);
+      $("ag-decline").addEventListener("click", function () {
+        box.innerHTML = "<strong>Declined.</strong> Nothing was committed.";
+      });
+      $("ag-confirm").addEventListener("click", function () {
+        var req = { message: $("ag-msg").value, action: out.intent, service: out.service,
+          slot_id: r.slot_id, booking_id: r.booking_id,
+          name: $("ag-name").value, contact: $("ag-contact").value,
+          confirm: true, confirmation_token: r.confirmation_token };
+        AD.runNetwork(network, req, { state: state, llm: llmConfig() }).then(function (done) {
+          saveState(); renderBookings(); renderRun(done, mount);
+        });
+      });
+    }
+  }
+  $("ag-run").addEventListener("click", function () {
+    if (!network) { $("ag-out").innerHTML = "<p>Network still loading… serve this folder over HTTP (see README).</p>"; return; }
+    var req = { message: $("ag-msg").value, name: $("ag-name").value, contact: $("ag-contact").value,
+                reason: "test results" };
+    AD.runNetwork(network, req, { state: state, llm: llmConfig() }).then(function (out) {
+      $("llm-consent").checked = false; // consent is per run
+      saveState(); renderBookings(); renderRun(out, $("ag-out"));
+    });
+  });
+
+  /* network graph + cards */
+  function renderNetwork(net) {
+    var pos = { front_desk: [300, 45], scheduler: [140, 165], safety_confirmer: [460, 165] };
+    var edges = "", nodes = "";
+    net.tools.forEach(function (t) {
+      (t.tools || []).forEach(function (ref) {
+        if (pos[ref] && pos[t.name]) edges += '<line x1="' + pos[t.name][0] + '" y1="' + (pos[t.name][1] + 22) +
+          '" x2="' + pos[ref][0] + '" y2="' + (pos[ref][1] - 22) + '" stroke="#0e7c66" stroke-width="2" marker-end="url(#arr)"/>';
+      });
+    });
+    net.tools.forEach(function (t) {
+      var p = pos[t.name] || [300, 165];
+      nodes += '<g><rect x="' + (p[0] - 95) + '" y="' + (p[1] - 22) + '" width="190" height="44" rx="12" fill="#e7f3f0" stroke="#0e7c66"/>' +
+        '<text x="' + p[0] + '" y="' + (p[1] + 5) + '" text-anchor="middle" font-family="monospace" font-weight="700" fill="#0a5c4c">' + esc(t.name) + "</text></g>";
+    });
+    $("graph").innerHTML = '<svg viewBox="0 0 600 220" width="100%" role="img" aria-label="Agent network graph">' +
+      '<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="#0e7c66"/></marker></defs>' +
+      edges + nodes + "</svg>";
+    $("agent-cards").innerHTML = net.tools.map(function (t) {
+      return '<article class="svc"><span class="agent">' + esc(t.name) + "</span><p>" + esc(t.function.description) +
+        '</p><p class="muted">Tools: ' + (t.tools || []).map(esc).join(", ") + "</p></article>";
+    }).join("");
+  }
+
+  /* file viewer */
+  function showFile(name) {
+    fetch(name).then(function (r) { return r.text(); }).then(function (txt) {
+      try { $("file-view").textContent = JSON.stringify(JSON.parse(txt), null, 2); }
+      catch (e) { $("file-view").textContent = txt; }
+    }).catch(function () {
+      $("file-view").textContent = "Could not fetch " + name + " — serve this folder over HTTP (python3 -m http.server) or deploy to GitHub Pages.";
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-file]"), function (btn) {
+    btn.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll("[data-file]"), function (b) { b.setAttribute("aria-pressed", "false"); });
+      btn.setAttribute("aria-pressed", "true"); showFile(btn.dataset.file);
+    });
+  });
+
+  /* BYOK + peer */
+  function llmStatus() {
+    var cfg = null;
+    try { cfg = JSON.parse(localStorage.getItem(BYOK_KEY) || "null"); } catch (e) {}
+    $("llm-status").textContent = cfg && cfg.apiKey
+      ? "Key saved in this browser for " + (cfg.model || "default model") + " (never sent without per-run consent)."
+      : "No key saved — deterministic mode.";
+    if (cfg) { $("llm-endpoint").value = cfg.endpoint || ""; $("llm-model").value = cfg.model || ""; }
+  }
+  $("llm-save").addEventListener("click", function () {
+    localStorage.setItem(BYOK_KEY, JSON.stringify({
+      endpoint: $("llm-endpoint").value || undefined,
+      model: $("llm-model").value || undefined,
+      apiKey: $("llm-key").value
+    }));
+    $("llm-key").value = ""; llmStatus();
+  });
+  $("llm-clear").addEventListener("click", function () { localStorage.removeItem(BYOK_KEY); llmStatus(); });
+  $("peer-load").addEventListener("click", function () {
+    AD.loadPeerNetwork($("peer-url").value, { consent: $("peer-consent").checked })
+      .then(function (peer) { $("peer-status").textContent = "Peer '" + peer.metadata.name + "' validated (" + peer.tools.length + " agents). Not executed."; })
+      .catch(function (e) { $("peer-status").textContent = String(e.message || e); });
+  });
+
+  renderBookings(); llmStatus(); showFile("agent-manifest.json");
+  fetch("agents.json").then(function (r) { return r.json(); }).then(function (net) {
+    var v = AD.validateNetwork(net);
+    if (!v.ok) { $("graph").innerHTML = "<p>Network invalid: " + esc(v.errors.join("; ")) + "</p>"; return; }
+    network = net; renderNetwork(net);
+  }).catch(function () {
+    $("graph").innerHTML = "<p class='muted'>Could not fetch agents.json — serve over HTTP (see README).</p>";
+  });
+})();
+</script>
+</body>
+</html>

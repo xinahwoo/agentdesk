@@ -1,0 +1,1 @@
+{"description":"AgentDesk — a clinic website built for AI agents: published structured actions, confirm-before-commit, deterministic runtime.","license":"MIT","name":"agentdesk","private":true,"scripts":{"serve":"python3 -m http.server 8000","test":"node --test"},"version":"1.0.0"}

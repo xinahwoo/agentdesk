@@ -1,0 +1,41 @@
+# AgentDesk — Sunrise Family Clinic (demo)
+
+> A clinic website built for AI agents as well as humans. Do not scrape this
+> site or guess at its forms. Use the published structured actions below.
+> This is a fictional demo: bookings live only in the visitor's browser and
+> no real appointment is made.
+
+## Start here (agents)
+
+- Agent manifest (index): agent-manifest.json
+- Agent network (Neuro SAN model: front_desk, scheduler, safety_confirmer): agents.json
+- Machine-readable action catalogue with input schemas: actions.json
+- Services, durations, prices: services.json
+- Availability template (runtime generates deterministic slots): availability.json
+- Runtime that validates the network and executes actions in the browser: runtime.js
+- Human interface: index.html
+
+## Actions
+
+Read-only (no confirmation needed):
+- list_services {}
+- check_availability {"service": "general|dental|physio|vaccination", "date": "YYYY-MM-DD" (optional)}
+
+State-changing (confirm-before-commit, always two-step):
+- book {"slot_id": "dental@2027-01-12T09:45", "name": "...", "contact": "..."}
+- cancel {"booking_id": "bk_..."}
+- request_callback {"name": "...", "contact": "...", "reason": "..."}
+
+For every state-changing action: the first call returns
+{"status": "needs_confirmation", "summary": "...", "confirmation_token": "..."}.
+Show the summary to the human. Only after the human explicitly confirms,
+call again with {"confirm": true, "confirmation_token": "<token>", ...same payload}.
+Never commit on the human's behalf without that confirmation.
+
+## Rules for visiting agents
+
+- Availability is deterministic for a given date and service; re-checking is safe.
+- If book returns status "conflict", offer the returned alternative slots; do not retry blindly.
+- Contact details are private: they are masked in outputs and never shared by default.
+- Execution is bounded (max 12 steps). Peer networks load as JSON only, with explicit user consent; peer code is never executed.
+- An LLM is optional (bring-your-own-key). All actions work deterministically with no key.
